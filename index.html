@@ -307,8 +307,8 @@
         <div class="tagline">Building a brighter future. Together.</div>
         <p>Small gifts can make a big impact. Your support helps children access education, supplies, sports equipment, books, and creative resources that open doors to a better future.</p>
         <div class="cta-row">
-          <a class="button" href="#donate">Donate Now</a>
-          <a class="button secondary" href="#school">Sponsor a Child</a>
+          <a class="button" href="#donate" data-track="donate-cta" data-track-label="hero-donate-now">Donate Now</a>
+          <a class="button secondary" href="#school" data-track="sponsor-cta" data-track-label="hero-sponsor-child">Sponsor a Child</a>
         </div>
       </div>
       <div class="flyer-card">
@@ -328,9 +328,9 @@
         <h2 class="section-title">Send a Child to School</h2>
         <p class="section-subtitle">Education changes lives. Your support opens doors to opportunity, hope, and a better future.</p>
         <div class="cards">
-          <div class="card"><div class="icon">🎒</div><h3>Elementary School</h3><div class="price">$50</div><a class="button" href="#donate">Sponsor</a></div>
-          <div class="card"><div class="icon">📖</div><h3>Middle School</h3><div class="price">$60</div><a class="button" href="#donate">Sponsor</a></div>
-          <div class="card"><div class="icon">🎓</div><h3>High School</h3><div class="price">$75</div><a class="button" href="#donate">Sponsor</a></div>
+          <div class="card"><div class="icon">🎒</div><h3>Elementary School</h3><div class="price">$50</div><a class="button" href="#donate" data-track="sponsor-school" data-track-label="elementary" data-track-amount="50">Sponsor</a></div>
+          <div class="card"><div class="icon">📖</div><h3>Middle School</h3><div class="price">$60</div><a class="button" href="#donate" data-track="sponsor-school" data-track-label="middle" data-track-amount="60">Sponsor</a></div>
+          <div class="card"><div class="icon">🎓</div><h3>High School</h3><div class="price">$75</div><a class="button" href="#donate" data-track="sponsor-school" data-track-label="high" data-track-amount="75">Sponsor</a></div>
         </div>
       </div>
     </section>
@@ -364,7 +364,7 @@
         <div>
           <h2 class="section-title" style="text-align:left">Thank you for being part of the mission.</h2>
           <p>Every donation, big or small, makes a lasting difference in the lives of children and communities we serve.</p>
-          <a class="button" href="#donate">Give Today</a>
+          <a class="button" href="#donate" data-track="donate-cta" data-track-label="impact-give-today">Give Today</a>
         </div>
       </div>
     </section>
@@ -374,8 +374,8 @@
         <h2 class="section-title">Ways to Donate</h2>
         <p class="section-subtitle">One heart. One mission. Boundless impact.</p>
         <div class="donation-options">
-          <div class="pay-card"><h3>Venmo</h3><p>@Julianna-Amato</p></div>
-          <div class="pay-card"><h3>Zelle</h3><p>(516) 384-6447</p></div>
+          <div class="pay-card" data-track="payment-view" data-track-label="venmo"><h3>Venmo</h3><p>@Jaclynsherrill</p></div>
+          <div class="pay-card" data-track="payment-view" data-track-label="zelle"><h3>Zelle</h3><p>(631) 877-4925</p></div>
         </div>
       </div>
     </section>
@@ -384,7 +384,10 @@
       <div class="container">
         <h2 class="section-title">Contact Us</h2>
         <p class="section-subtitle">Have a question, want to sponsor an item, or need help with a donation? Send a message below.</p>
-        <form action="mailto:your-email@example.com" method="post" enctype="text/plain">
+        <form name="donor-contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="/?thanks=1">
+          <input type="hidden" name="form-name" value="donor-contact" />
+          <p style="display:none"><label>Don't fill this out: <input name="bot-field" /></label></p>
+
           <label for="name">Name</label>
           <input id="name" name="name" type="text" required />
 
@@ -404,6 +407,18 @@
 
           <button type="submit">Send Message</button>
         </form>
+
+        <!-- Hidden form used for donor-intent analytics (Donate Now / Sponsor / payment-method clicks). Build-time detection only. -->
+        <form name="donor-intent" method="POST" data-netlify="true" netlify-honeypot="bot-field" hidden>
+          <input type="hidden" name="form-name" value="donor-intent" />
+          <input name="bot-field" />
+          <input name="event" />
+          <input name="label" />
+          <input name="amount" />
+          <input name="page" />
+          <input name="referrer" />
+          <input name="ts" />
+        </form>
       </div>
     </section>
   </main>
@@ -411,5 +426,61 @@
   <footer>
     One heart. ♡ One mission. ♡ Boundless impact. <br /> Hearts Beyond Borders | Global Volunteers
   </footer>
+  <script>
+    (function () {
+      var sent = new WeakSet();
+
+      function trackDonor(event, label, amount) {
+        try {
+          var body = new URLSearchParams();
+          body.set('form-name', 'donor-intent');
+          body.set('event', event || '');
+          body.set('label', label || '');
+          body.set('amount', amount || '');
+          body.set('page', location.pathname + location.hash);
+          body.set('referrer', document.referrer || '');
+          body.set('ts', new Date().toISOString());
+          fetch('/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+            body: body.toString(),
+            keepalive: true,
+          }).catch(function () {});
+        } catch (e) { /* swallow — analytics must not break UX */ }
+      }
+
+      document.querySelectorAll('[data-track]').forEach(function (el) {
+        el.addEventListener('click', function () {
+          trackDonor(el.dataset.track, el.dataset.trackLabel, el.dataset.trackAmount);
+        });
+      });
+
+      // Track when a donor reveals payment details (Venmo/Zelle cards becoming visible counts as a strong intent signal).
+      if ('IntersectionObserver' in window) {
+        var io = new IntersectionObserver(function (entries) {
+          entries.forEach(function (entry) {
+            if (!entry.isIntersecting) return;
+            var el = entry.target;
+            if (sent.has(el)) return;
+            sent.add(el);
+            trackDonor('payment-impression', el.dataset.trackLabel, '');
+          });
+        }, { threshold: 0.6 });
+        document.querySelectorAll('.pay-card[data-track]').forEach(function (el) { io.observe(el); });
+      }
+
+      // Surface a thank-you note after a successful contact-form submission redirect.
+      if (location.search.indexOf('thanks=1') !== -1) {
+        var form = document.querySelector('form[name="donor-contact"]');
+        if (form) {
+          var note = document.createElement('p');
+          note.textContent = 'Thanks — your message was received. We will be in touch soon.';
+          note.style.cssText = 'background:#eaf7ff;color:#082f63;padding:14px 18px;border-radius:14px;font-weight:800;margin-bottom:18px;';
+          form.prepend(note);
+          trackDonor('contact-submitted', 'donor-contact', '');
+        }
+      }
+    })();
+  </script>
 </body>
 </html>
